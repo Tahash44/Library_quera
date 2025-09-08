@@ -1,0 +1,153 @@
+<h1 style="text-align:center; color:#333; margin-bottom:30px;">Admin Dashboard</h1>
+
+<!-- Filter/Search -->
+<form method="get" style="display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-bottom:30px;">
+    <input type="text" name="search" placeholder="Search..." value="{{ request.GET.search }}"
+           style="padding:8px; width:180px; border-radius:5px; border:1px solid #ccc;">
+
+    <select name="category" style="padding:8px; border-radius:5px; border:1px solid #ccc;">
+        <option value="">All Categories</option>
+        {% for cat in category_list %}
+            <option value="{{ cat.id }}"
+                    {% if request.GET.category == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+        {% endfor %}
+    </select>
+
+    <input type="number" name="price_min" placeholder="Min Price" value="{{ request.GET.price_min }}"
+           style="width:100px; padding:5px; border-radius:5px; border:1px solid #ccc;">
+    <input type="number" name="price_max" placeholder="Max Price" value="{{ request.GET.price_max }}"
+           style="width:100px; padding:5px; border-radius:5px; border:1px solid #ccc;">
+
+    <label for="date_min">From:</label>
+    <input type="date" id="date_min" name="date_min" value="{{ request.GET.date_min }}"
+           style="padding:5px; border-radius:5px; border:1px solid #ccc;">
+
+    <label for="date_max">To:</label>
+    <input type="date" id="date_max" name="date_max" value="{{ request.GET.date_max }}"
+           style="padding:5px; border-radius:5px; border:1px solid #ccc;">
+
+    <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
+        <input type="checkbox" name="favorites_only" value="1"
+               {% if request.GET.favorites_only %}checked{% endif %}>
+        Only Favorite Books
+    </label>
+
+    <button type="submit"
+            style="padding:8px 15px; background:#333; color:white; border:none; border-radius:5px; cursor:pointer;">
+        Filter
+    </button>
+</form>
+
+
+<!-- Books table -->
+{% if selected_library %}
+    <h2 style="text-align:center;">Books in Library: {{ selected_library.name }}</h2>
+{% else %}
+    <h2 style="text-align:center;">All Books</h2>
+{% endif %}
+<table style="width:90%; max-width:1000px; margin:auto; border-collapse:collapse; box-shadow:0 2px 8px rgba(0,0,0,0.1); border-radius:8px; overflow:hidden;">
+    <thead style="background:#f5f5f5; text-align:center;">
+    <tr>
+        <th>Title</th>
+        <th>Author</th>
+        <th>Category</th>
+        <th>Price</th>
+        <th>Publish Date</th>
+        <th>Favorite</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for book in books %}
+        <tr style="cursor:pointer;">
+            <td onclick="window.location.href='{% url 'book_detail' book.id %}'">{{ book.title }}</td>
+            <td onclick="window.location.href='{% url 'book_detail' book.id %}'">{{ book.author }}</td>
+            <td onclick="window.location.href='{% url 'book_detail' book.id %}'">{{ book.category.name }}</td>
+            <td onclick="window.location.href='{% url 'book_detail' book.id %}'">{{ book.price }}</td>
+            <td onclick="window.location.href='{% url 'book_detail' book.id %}'">{{ book.publish_date }}</td>
+            <td>
+        <span class="favorite-btn" data-book-id="{{ book.id }}" style="cursor:pointer;">
+            {% if book in user.favorite_books.all %}
+                ❤️
+            {% else %}
+                🤍
+            {% endif %}
+        </span>
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+
+
+</table>
+<style>
+    /* کل جدول */
+    table {
+        width: 90%;
+        max-width: 1000px;
+        margin: auto;
+        border-collapse: collapse;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    /* سطرهای جدول */
+    tbody tr {
+        cursor: pointer; /* نشانگر کلیک */
+        transition: background 0.3s; /* تغییر رنگ نرم */
+    }
+
+    /* Hover effect */
+    tbody tr:hover {
+        background-color: #f1f1f1; /* رنگ دلخواه برای هاور */
+    }
+</style>
+
+
+<!-- Pagination -->
+<div style="text-align:center; margin:20px 0;">
+    {% if books.has_previous %}
+        <a href="?books_page=
+                {{ books.previous_page_number }}{% if search %}&search={{ search }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}"
+           style="padding:8px 12px; background:#2196F3; color:white; border-radius:4px; margin-right:10px; text-decoration:none;">Previous</a>
+    {% endif %}
+    <span style="font-weight:bold; margin:0 10px;">Page {{ books.number }} of {{ books.paginator.num_pages }}</span>
+    {% if books.has_next %}
+        <a href="?books_page=
+                {{ books.next_page_number }}{% if search %}&search={{ search }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}"
+           style="padding:8px 12px; background:#2196F3; color:white; border-radius:4px; margin-left:10px; text-decoration:none;">Next</a>
+    {% endif %}
+</div>
+
+<!-- Back Button -->
+<div style="text-align:center; margin-top:40px;">
+    <a href="{% url 'library_list' %}"
+       style="text-decoration:none; padding:10px 20px; background:#555; color:white; border-radius:5px;">Back</a>
+</div>
+<script>
+    document.querySelectorAll('.favorite-btn').forEach(btn => {
+        btn.addEventListener('click', function (event) {
+            event.stopPropagation(); // جلوگیری از رفتن به صفحه جزئیات
+            const bookId = this.dataset.bookId;
+            const csrftoken = '{{ csrf_token }}';
+
+            fetch("{% url 'toggle_favorite_book' %}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken,
+                },
+                body: JSON.stringify({book_id: bookId})
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'added') {
+                        this.textContent = '❤️';
+                    } else {
+                        this.textContent = '🤍';
+                    }
+                });
+        });
+    });
+</script>
+
